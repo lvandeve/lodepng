@@ -3306,7 +3306,6 @@ void testICC() {
       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
       "AAAAAAAAAAAAAFhZWiAAAAAAAADzUQABAAAAARbMWFlaIAAAAAAAAHEEAABy1AAAr8ZYWVogAAAA"
       "AAAAV5kAAEPkAAAMs1hZWiAAAAAAAAAuNwAASUcAABazY3VydgAAAAAAAAABAjMAAA==";
-
   std::vector<unsigned char> icc_sub;
   fromBase64(icc_sub, icc_sub_base64);
   lodepng::State state_sub;
@@ -3416,6 +3415,19 @@ void testICCGray() {
   state15.info_raw.colortype = LCT_GREY;
   lodepng_set_icc(&state15.info_png, "gray15", icc15.data(), icc15.size());
 
+  // Grayscale ICC profile with an 8-element lookup table as TRC
+  std::string icc_lut_base64 =
+      "AAAA/G5vbmUCAQAAbW50ckdSQVlYWVogB9QAAQABAAAAAAAAYWNzcEFQUEwAAAAAAAAAAAAAAAAA"
+      "AAAAAAAAAAAAAAAAAPbWAAEAAAAA0y0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      "AAAAAAAAAAAAAAAAAAAAAAADZGVzYwAAAKgAAAAkd3RwdAAAAMwAAAAUa1RSQwAAAOAAAAAcZGVz"
+      "YwAAAAAAAAAJR3JheSBMVVQAAAAAAAAAAAAAAAAAAAAAWFlaIAAAAAAAAPbWAAEAAAAA0y1jdXJ2"
+      "AAAAAAAAAAgAAAOEDhAfpDhAYaikEP//";
+  std::vector<unsigned char> icc_lut;
+  fromBase64(icc_lut, icc_lut_base64);
+  lodepng::State state_lut;
+  state_lut.info_raw.colortype = LCT_GREY;
+  lodepng_set_icc(&state_lut.info_png, "lut", icc_lut.data(), icc_lut.size());
+
 
   // make 8-pixel grayscale image with different shades of gray
   unsigned w = 4, h = 2;
@@ -3457,6 +3469,17 @@ void testICCGray() {
     assertNoError(convertRGBModel(im3.data(), im2.data(), w, h, &state15, &state22, 3));
     for(size_t i = 0; i < im.size(); i++) {
       int tolerance = im[i] < 16 ? 8 : 1;
+      ASSERT_NEAR(im[i], im3[i], tolerance);
+    }
+  }
+
+  {
+    std::vector<unsigned char> im2(w * h, 255);
+    assertNoError(convertFromSrgb(im2.data(), im.data(), w, h, &state_lut));
+    std::vector<unsigned char> im3(w * h, 255);
+    assertNoError(convertToSrgb(im3.data(), im2.data(), w, h, &state_lut));
+    for(size_t i = 0; i < im.size(); i++) {
+      int tolerance = 1;
       ASSERT_NEAR(im[i], im3[i], tolerance);
     }
   }

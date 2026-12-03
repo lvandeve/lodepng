@@ -420,14 +420,14 @@ static float iccForwardTRC(const LodePNGICCCurve* curve, float x) {
   if(curve->type == 1) { /* Lookup table */
     float v0, v1, fraction;
     size_t index;
-    if(!curve->lut) return 0; /* error */
+    if(!curve->lut || !curve->lut_size) return 0; /* error */
     if(x < 0) return x;
     index = (size_t)(x * (curve->lut_size - 1));
     if(index >= curve->lut_size) return x;
 
     /* LERP */
     v0 = curve->lut[index];
-    v1 = (index + 1 < curve->lut_size) ? curve->lut[index + 1] : 1.0f;
+    v1 = (index + 1 < curve->lut_size) ? curve->lut[index + 1] : v0;
     fraction = (x * (curve->lut_size - 1)) - index;
     return v0 * (1 - fraction) + v1 * fraction;
   }
@@ -464,24 +464,25 @@ static float iccBackwardTRC(const LodePNGICCCurve* curve, float x) {
   if(curve->type == 1) {
     size_t a, b, m;
     float v;
+    if(!curve->lut || !curve->lut_size) return x; /* error */
     if(x <= 0) return x;
     if(x >= 1) return x;
+    /* only a single constant value, the best we can do is take the center */
+    if(curve->lut_size == 1) return 0.5;
     /* binary search in the table */
     /* TODO: use faster way of inverting the lookup table */
     a = 0;
-    b = curve->lut_size;
+    b = curve->lut_size - 1;
     for(;;) {
-      if(a == b) return curve->lut[a];
+      if(a == b) return a * (1.0 / (curve->lut_size - 1));
       if(a + 1 == b) {
         /* LERP */
         float v0 = curve->lut[a];
         float v1 = curve->lut[b];
-        float fraction;
-        if(v0 == v1) return v0;
-        fraction = (x - v0) / (v1 - v0);
-        return v0 * (1 - fraction) + v1 * fraction;
+        float fraction = (v0 == v1) ? 0.5 : (x - v0) / (v1 - v0);
+        return (a * (1 - fraction) + b * fraction) * (1.0 / (curve->lut_size - 1));;
       }
-      m = (a + b) / 2u;
+      m = a + (b - a) / 2u;
       v = curve->lut[m];
       if(v > x) {
         b = m;
