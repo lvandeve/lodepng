@@ -1,5 +1,5 @@
 /*
-LodePNG version 20261102
+LodePNG version 20261207
 
 Copyright (c) 2005-2026 Lode Vandevenne
 
