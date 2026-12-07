@@ -1,5 +1,5 @@
 /*
-LodePNG version 20261102
+LodePNG version 20261207
 
 Copyright (c) 2005-2026 Lode Vandevenne
 
@@ -44,7 +44,7 @@ Rename this file to lodepng.cpp to use it for C++, or to lodepng.c to use it for
 #pragma warning( disable : 4996 ) /*VS does not like fopen, but fopen_s is not standard C so unusable here*/
 #endif /*_MSC_VER */
 
-const char* LODEPNG_VERSION_STRING = "20261102";
+const char* LODEPNG_VERSION_STRING = "20261207";
 
 /*
 This source file is divided into the following large parts. The code sections
@@ -1345,7 +1345,7 @@ static unsigned inflateNoCompression(ucvector* out, LodePNGBitReader* reader,
   bytepos = (reader->bp + 7u) >> 3u;
 
   /*read LEN (2 bytes) and NLEN (2 bytes)*/
-  if(bytepos + 4 >= size) return 52; /*error, bit pointer will jump past memory*/
+  if(bytepos + 4 > size) return 52; /*error, bit pointer will jump past memory*/
   LEN = (unsigned)reader->data[bytepos] + ((unsigned)reader->data[bytepos + 1] << 8u); bytepos += 2;
   NLEN = (unsigned)reader->data[bytepos] + ((unsigned)reader->data[bytepos + 1] << 8u); bytepos += 2;
 
@@ -1360,7 +1360,7 @@ static unsigned inflateNoCompression(ucvector* out, LodePNGBitReader* reader,
   if(bytepos + LEN > size) return 23; /*error: reading outside of in buffer*/
 
   /*out->data can be NULL (when LEN is zero), and arithmetic on NULL ptr is undefined*/
-  if (LEN) {
+  if(LEN) {
     lodepng_memcpy(out->data + out->size - LEN, reader->data + bytepos, LEN);
     bytepos += LEN;
   }

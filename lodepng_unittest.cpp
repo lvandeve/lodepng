@@ -1801,6 +1801,41 @@ void testCustomInflate() {
   ASSERT_EQUALS(110, error);
 }
 
+// Test an inflate stream that ends with an empty non-compressed block,
+// such that its LEN/NLEN are the last four bytes of the input. Go's
+// comress/flate adds such empty block at the end in certain versions.
+void testInflateEmptyBlockAtEnd() {
+  std::cout << "testInflateEmptyBlockAtEnd" << std::endl;
+  unsigned char* out = 0;
+  size_t outsize = 0;
+
+  const unsigned char empty_stored[] = {0x01, 0x00, 0x00, 0xff, 0xff};
+  ASSERT_NO_PNG_ERROR(lodepng_inflate(&out, &outsize, empty_stored, sizeof(empty_stored),
+                                      &lodepng_default_decompress_settings));
+  ASSERT_EQUALS(0, outsize);
+  free(out);
+  out = 0;
+  outsize = 0;
+
+  /* Go's compress/flate output for "hello hello hello world" (level 6): a fixed
+     Huffman block followed by an empty final stored block. */
+  const unsigned char go_flate[] = {0xca, 0x48, 0xcd, 0xc9, 0xc9, 0x57, 0x40, 0x26, 0xcb, 0xf3,
+                                    0x8b, 0x72, 0x52, 0x00, 0x01, 0x00, 0x00, 0xff, 0xff};
+  ASSERT_NO_PNG_ERROR(lodepng_inflate(&out, &outsize, go_flate, sizeof(go_flate),
+                                      &lodepng_default_decompress_settings));
+  ASSERT_EQUALS(23, outsize);
+  assertTrue(memcmp(out, "hello hello hello world", 23) == 0);
+  free(out);
+  out = 0;
+  outsize = 0;
+
+  /* but do give an error when LEN/NLEN are cut short */
+  const unsigned char truncated[] = {0x01, 0x00, 0x00, 0xff};
+  assertTrue(lodepng_inflate(&out, &outsize, truncated, sizeof(truncated),
+                             &lodepng_default_decompress_settings) != 0);
+  free(out);
+}
+
 
 void testChunkUtil() {
   std::cout << "testChunkUtil" << std::endl;
@@ -4012,6 +4047,7 @@ void doMain() {
   testCustomDeflate();
   testCustomZlibDecompress();
   testCustomInflate();
+  testInflateEmptyBlockAtEnd();
   // TODO: add test for huffman code with exactly 0 and 1 symbols present
 
   //lodepng_util
