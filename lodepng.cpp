@@ -7081,12 +7081,16 @@ static unsigned load_file_(std::vector<unsigned char>& buffer, FILE* file) {
 }
 
 unsigned load_file(std::vector<unsigned char>& buffer, const std::string& filename) {
-  unsigned error;
   FILE* file = fopen(filename.c_str(), "rb");
   if(!file) return 78;
-  error = load_file_(buffer, file);
-  fclose(file);
-  return error;
+
+  /* Close the input even if resizing the vector throws. */
+  struct FileCloser {
+    FILE* file;
+    ~FileCloser() { fclose(file); }
+  };
+  FileCloser closer = {file};
+  return load_file_(buffer, file);
 }
 
 /*write given buffer to the file, overwriting the file, it doesn't append to it.*/
