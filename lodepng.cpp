@@ -386,10 +386,11 @@ unsigned lodepng_load_file(unsigned char** out, size_t* outsize, const char* fil
 /*write given buffer to the file, overwriting the file, it doesn't append to it.*/
 unsigned lodepng_save_file(const unsigned char* buffer, size_t buffersize, const char* filename) {
   FILE* file = fopen(filename, "wb" );
+  unsigned error = 0;
   if(!file) return 79;
-  fwrite(buffer, 1, buffersize, file);
-  fclose(file);
-  return 0;
+  if(buffersize && (fwrite(buffer, 1, buffersize, file) != buffersize || ferror(file))) error = 124;
+  if(fclose(file) != 0) error = 124;
+  return error;
 }
 
 #endif /*LODEPNG_COMPILE_DISK*/
@@ -7055,6 +7056,7 @@ const char* lodepng_error_text(unsigned code) {
     case 121: return "invalid chunk type name: may only contain [a-zA-Z]";
     case 122: return "invalid chunk type name: third character must be uppercase";
     case 123: return "invalid ICC profile size";
+    case 124: return "failed to write file";
   }
   return "unknown error code";
 }
