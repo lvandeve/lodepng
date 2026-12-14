@@ -3406,6 +3406,32 @@ void testICC() {
 }
 
 
+// ICC profile with two rTRC tags, both carrying a 'curv' lookup table, so the
+// same channel's TRC is parsed twice. Before the fix the second table
+// overwrote the first lut pointer without freeing it, leaking the first table.
+// The leak shows up under valgrind/address-sanitizer (see the run commands at
+// the top of this file); functionally the conversion still succeeds.
+void testICCDuplicateTRC() {
+  std::cout << "testICCDuplicateTRC" << std::endl;
+  std::string icc_base64 =
+      "AAABSAAAAAAAAAAAbW50clJHQiBYWVogAAAAAAAAAAAAAAAAYWNzcAAAAAAAAAAAAAAAAAAAAAAA"
+      "AAAAAAAAAAAAAAAAAPbWAAEAAAAA0y0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      "AAAAAAAAAAAAAAAAAAAAAAAId3RwdAAAAOQAAAAUclhZWgAAAPgAAAAUZ1hZWgAAAQwAAAAUYlhZ"
+      "WgAAASAAAAAUclRSQwAAATQAAAAUclRSQwAAATQAAAAUZ1RSQwAAATQAAAAUYlRSQwAAATQAAAAU"
+      "WFlaIAAAAAAAAPbWAAEAAAAA0y1YWVogAAAAAAAAb54AADj2AAADj1hZWiAAAAAAAABilgAAt4cA"
+      "ABjcWFlaIAAAAAAAACSiAAAPgwAAts9jdXJ2AAAAAAAAAAQAAEAAgAD//w==";
+  std::vector<unsigned char> icc;
+  fromBase64(icc, icc_base64);
+  lodepng::State state;
+  lodepng_set_icc(&state.info_png, "dup_trc", icc.data(), icc.size());
+
+  unsigned w = 2, h = 1;
+  std::vector<unsigned char> im(w * h * 4, 255);
+  std::vector<unsigned char> out(w * h * 4, 0);
+  assertNoError(convertToSrgb(out.data(), im.data(), w, h, &state));
+}
+
+
 void testICCGray() {
   std::cout << "testICCGray" << std::endl;
   // Grayscale, Gamma 2.2, sRGB whitepoint
@@ -4037,6 +4063,7 @@ void doMain() {
   testChrmToSrgb();
   testXYZ();
   testICC();
+  testICCDuplicateTRC();
   testICCGray();
 
   //Zlib

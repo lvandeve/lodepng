@@ -670,6 +670,8 @@ static unsigned parseICC(LodePNGICC* icc, const unsigned char* data, size_t size
           trc->type = 1; /* LUT */
           if(offset + count * 2 > size || count > 16777216) return 1; /* also avoid crazy count */
           trc->lut_size = count;
+          /* free an earlier table in case this channel already had a TRC tag (lut is 0 on first parse) */
+          lodepng_free(trc->lut);
           trc->lut = (float*)lodepng_malloc(count * sizeof(float));
           for(j = 0; j < count; j++) {
             trc->lut[j] = decodeICCUint16(data, size, &offset) * (1.0f / 65535.0f);
