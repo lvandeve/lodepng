@@ -3891,6 +3891,18 @@ unsigned lodepng_convert(unsigned char* out, const unsigned char* in,
     return 107; /* error: must provide palette if input mode is palette */
   }
 
+  /* The conversion routines below only support 8 and 16 bit depths for
+     RGB, RGBA and GREY_ALPHA output: for RGB/RGBA they treat any non-8-bit
+     depth as 16-bit, and for GREY_ALPHA they write nothing at other
+     depths. The output buffer is sized with the requested bitdepth, so
+     other depths (e.g. RGBA with bitdepth 1, 2 or 4) would overflow or
+     underfill it. Reject them instead. */
+  if((mode_out->colortype == LCT_RGB || mode_out->colortype == LCT_RGBA ||
+      mode_out->colortype == LCT_GREY_ALPHA) &&
+     mode_out->bitdepth != 8 && mode_out->bitdepth != 16) {
+    return 56; /*unsupported color mode conversion*/
+  }
+
   if(lodepng_color_mode_equal(mode_out, mode_in)) {
     size_t numbytes = lodepng_get_raw_size(w, h, mode_in);
     lodepng_memcpy(out, in, numbytes);
