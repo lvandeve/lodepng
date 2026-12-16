@@ -1354,11 +1354,13 @@ static unsigned inflateNoCompression(ucvector* out, LodePNGBitReader* reader,
     return 21; /*error: NLEN is not one's complement of LEN*/
   }
 
+  /*the input must be checked before growing the output, else out->size would
+  count LEN bytes that are never written*/
+  if(bytepos + LEN > size) return 23; /*error: reading outside of in buffer*/
+
   if(lodepng_addofls(out->size, LEN) || !ucvector_resize(out, out->size + LEN)) return 83; /*alloc fail*/
 
   /*read the literal data: LEN bytes are now stored in the out buffer*/
-  if(bytepos + LEN > size) return 23; /*error: reading outside of in buffer*/
-
   /*out->data can be NULL (when LEN is zero), and arithmetic on NULL ptr is undefined*/
   if(LEN) {
     lodepng_memcpy(out->data + out->size - LEN, reader->data + bytepos, LEN);
