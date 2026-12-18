@@ -1836,6 +1836,31 @@ void testInflateEmptyBlockAtEnd() {
   free(out);
 }
 
+// Test a non-compressed block that declares more literal bytes than the input
+// still holds: the reported output size must only cover bytes that were read.
+void testInflateStoredLengthBeyondInput() {
+  std::cout << "testInflateStoredLengthBeyondInput" << std::endl;
+  unsigned char* out = 0;
+  size_t outsize = 0;
+
+  /* final stored block with LEN 65535 and NLEN 0, but no literal data at all */
+  const unsigned char overlong[] = {0x01, 0xff, 0xff, 0x00, 0x00};
+  ASSERT_EQUALS(23, lodepng_inflate(&out, &outsize, overlong, sizeof(overlong),
+                                    &lodepng_default_decompress_settings));
+  ASSERT_EQUALS(0, outsize);
+  free(out);
+  out = 0;
+  outsize = 0;
+
+  /* same overlong block, but after a valid stored block holding "test" */
+  const unsigned char partial[] = {0x00, 0x04, 0x00, 0xfb, 0xff, 't', 'e', 's', 't',
+                                   0x01, 0xff, 0xff, 0x00, 0x00};
+  ASSERT_EQUALS(23, lodepng_inflate(&out, &outsize, partial, sizeof(partial),
+                                    &lodepng_default_decompress_settings));
+  ASSERT_EQUALS(4, outsize);
+  free(out);
+}
+
 
 void testChunkUtil() {
   std::cout << "testChunkUtil" << std::endl;
@@ -4048,6 +4073,7 @@ void doMain() {
   testCustomZlibDecompress();
   testCustomInflate();
   testInflateEmptyBlockAtEnd();
+  testInflateStoredLengthBeyondInput();
   // TODO: add test for huffman code with exactly 0 and 1 symbols present
 
   //lodepng_util
