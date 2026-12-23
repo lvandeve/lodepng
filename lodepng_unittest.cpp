@@ -1995,6 +1995,18 @@ void testEncoderErrors() {
   state.info_png.color.colortype = LCT_PALETTE;
   ASSERT_EQUALS(68, lodepng::encode(png, &image.data[0], w, h, state));
 
+  // palette input mode without palette data must error, not dereference NULL
+  // (auto_convert computes color stats from info_raw first)
+  state = def;
+  state.info_raw.colortype = LCT_PALETTE;
+  state.info_raw.bitdepth = 8;
+  ASSERT_EQUALS(107, lodepng::encode(png, &image.data[0], w, h, state));
+  {
+    LodePNGColorStats stats;
+    lodepng_color_stats_init(&stats);
+    ASSERT_EQUALS(107, lodepng_compute_color_stats(&stats, &image.data[0], w, h, &state.info_raw));
+  }
+
   state = def;
   state.info_png.interlace_method = 0;
   ASSERT_EQUALS(0, lodepng::encode(png, &image.data[0], w, h, state));
