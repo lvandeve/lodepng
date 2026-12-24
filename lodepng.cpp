@@ -3014,7 +3014,7 @@ static int lodepng_color_mode_equal(const LodePNGColorMode* a, const LodePNGColo
     if(a->key_b != b->key_b) return 0;
   }
   /*only check palette values if a palette is explicitely given on both sides.*/
-  if(a->palettesize != 0 && b->palettesize != 0) {
+  if(a->palettesize != 0 && b->palettesize != 0 && a->palette && b->palette) {
     size_t i;
     if(a->palettesize != b->palettesize) return 0;
     for(i = 0; i != a->palettesize * 4; ++i) {
@@ -3070,6 +3070,7 @@ unsigned lodepng_is_palette_type(const LodePNGColorMode* info) {
 
 unsigned lodepng_has_palette_alpha(const LodePNGColorMode* info) {
   size_t i;
+  if(!info->palette) return 0;
   for(i = 0; i != info->palettesize; ++i) {
     if(info->palette[i * 4 + 3] < 255) return 1;
   }
@@ -3975,6 +3976,7 @@ unsigned lodepng_convert_rgb(
     g = g_in * mul;
     b = b_in * mul;
   } else if(mode_in->colortype == LCT_PALETTE) {
+    if(!mode_in->palette) return 107;
     if(r_in >= mode_in->palettesize) return 82;
     r = mode_in->palette[r_in * 4 + 0] * 257u;
     g = mode_in->palette[r_in * 4 + 1] * 257u;
@@ -3992,6 +3994,7 @@ unsigned lodepng_convert_rgb(
     *b_out = b >> shift ;
   } else if(mode_out->colortype == LCT_PALETTE) {
     unsigned i;
+    if(!mode_out->palette) return 107;
     /* a 16-bit color cannot be in the palette */
     if((r >> 8) != (r & 255) || (g >> 8) != (g & 255) || (b >> 8) != (b & 255)) return 82;
     for(i = 0; i < mode_out->palettesize; i++) {
@@ -4059,6 +4062,9 @@ unsigned lodepng_compute_color_stats(LodePNGColorStats* stats,
   unsigned colored_done = lodepng_is_greyscale_type(mode_in) ? 1 : 0;
   unsigned alpha_done = lodepng_can_have_alpha(mode_in) ? 0 : 1;
   unsigned numcolors_done = 0;
+  if(mode_in->colortype == LCT_PALETTE && !mode_in->palette) {
+    return 107; /* error: must provide palette if input mode is palette */
+  }
   unsigned bpp = lodepng_get_bpp(mode_in);
   unsigned bits_done = (stats->bits == 1 && bpp == 1) ? 1 : 0;
   unsigned sixteen = 0; /* whether the input image is 16 bit */
