@@ -59,13 +59,16 @@ unsigned decodeBMP(std::vector<unsigned char>& image, unsigned& w, unsigned& h, 
 
   //The amount of scanline bytes is width of image times channels, with extra bytes added if needed
   //to make it a multiple of 4 bytes.
-  unsigned scanlineBytes = w * numChannels;
+  size_t scanlineBytes = (size_t)w * numChannels;
   if(scanlineBytes % 4 != 0) scanlineBytes = (scanlineBytes / 4) * 4 + 4;
 
-  unsigned dataSize = scanlineBytes * h;
-  if(bmp.size() < dataSize + pixeloffset) return 3; //BMP file too small to contain all pixels
+  //The available bytes are compared with a division instead of computing
+  //scanlineBytes * h, because that product does not fit in 32 bits for the
+  //dimensions the header allows.
+  if(bmp.size() < pixeloffset) return 3; //BMP file too small to contain all pixels
+  if(h != 0 && scanlineBytes > (bmp.size() - pixeloffset) / h) return 3; //BMP file too small to contain all pixels
 
-  image.resize(w * h * 4);
+  image.resize((size_t)w * h * 4);
 
   /*
   There are 3 differences between BMP and the raw image buffer for LodePNG:
@@ -77,9 +80,9 @@ unsigned decodeBMP(std::vector<unsigned char>& image, unsigned& w, unsigned& h, 
   for(unsigned y = 0; y < h; y++)
   for(unsigned x = 0; x < w; x++) {
     //pixel start byte position in the BMP
-    unsigned bmpos = pixeloffset + (h - y - 1) * scanlineBytes + numChannels * x;
+    size_t bmpos = pixeloffset + (size_t)(h - y - 1) * scanlineBytes + (size_t)numChannels * x;
     //pixel start byte position in the new raw image
-    unsigned newpos = 4 * y * w + 4 * x;
+    size_t newpos = (size_t)4 * y * w + (size_t)4 * x;
     if(numChannels == 3) {
       image[newpos + 0] = bmp[bmpos + 2]; //R
       image[newpos + 1] = bmp[bmpos + 1]; //G
