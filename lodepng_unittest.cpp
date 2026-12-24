@@ -714,6 +714,19 @@ void testGetFilterTypes() {
   ASSERT_EQUALS(1, types[6]);
 }
 
+void testGetFilterTypesTruncated() {
+  std::cout << "testGetFilterTypesTruncated" << std::endl;
+  // 256x256 interlaced PNG whose IDAT stream only decompresses to a single byte,
+  // much less than the scanlines described by the header: must give an error
+  // instead of reading past the decompressed data.
+  std::string png64 = "iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAAAAAEOHscsAAAACUlEQVR42mMAAAABAAGxDbaTAAAAAElFTkSuQmCC";
+  std::vector<unsigned char> png;
+  fromBase64(png, png64);
+  std::vector<std::vector<unsigned char> > types;
+  unsigned error = lodepng::getFilterTypesInterlaced(types, png);
+  ASSERT_NOT_EQUALS(0, error);
+}
+
 //Test LodePNG encoding and decoding the encoded result, using the C++ interface, with interlace
 void doCodecTestInterlaced(Image& image) {
   std::vector<unsigned char> encoded;
@@ -4053,6 +4066,7 @@ void doMain() {
   //lodepng_util
   testChunkUtil();
   testGetFilterTypes();
+  testGetFilterTypesTruncated();
 
   std::cout << "\ntest successful" << std::endl;
 }
