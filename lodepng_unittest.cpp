@@ -1148,6 +1148,40 @@ void testColorConvert2() {
   }
 }
 
+void testColorConvertInvalidBitdepth() {
+  std::cout << "testColorConvertInvalidBitdepth" << std::endl;
+  unsigned char in[4] = {1, 2, 3, 255};
+  unsigned char out[8] = {0};
+  const LodePNGColorType out_types[3] = {LCT_RGB, LCT_RGBA, LCT_GREY_ALPHA};
+  const unsigned invalid_depths[3] = {1, 2, 4};
+  const unsigned valid_depths[2] = {8, 16};
+  LodePNGColorMode mode_in;
+  lodepng_color_mode_init(&mode_in);
+  mode_in.colortype = LCT_RGBA;
+  mode_in.bitdepth = 8;
+  for(size_t t = 0; t < 3; t++) {
+    for(size_t d = 0; d < 3; d++) {
+      LodePNGColorMode mode_out;
+      lodepng_color_mode_init(&mode_out);
+      mode_out.colortype = out_types[t];
+      mode_out.bitdepth = invalid_depths[d];
+      unsigned error = lodepng_convert(out, in, &mode_out, &mode_in, 1, 1);
+      ASSERT_EQUALS(56, error);
+      lodepng_color_mode_cleanup(&mode_out);
+    }
+    for(size_t d = 0; d < 2; d++) {
+      LodePNGColorMode mode_out;
+      lodepng_color_mode_init(&mode_out);
+      mode_out.colortype = out_types[t];
+      mode_out.bitdepth = valid_depths[d];
+      unsigned error = lodepng_convert(out, in, &mode_out, &mode_in, 1, 1);
+      ASSERT_NO_PNG_ERROR(error);
+      lodepng_color_mode_cleanup(&mode_out);
+    }
+  }
+  lodepng_color_mode_cleanup(&mode_in);
+}
+
 //if compressible is true, the test will also assert that the compressed string is smaller
 void testCompressStringZlib(const std::string& text, bool compressible) {
   if(text.size() < 500) std::cout << "compress test with text: " << text << std::endl;
@@ -4029,6 +4063,7 @@ void doMain() {
   testColorKeyConvert();
   testColorConvert();
   testColorConvert2();
+  testColorConvertInvalidBitdepth();
   testPaletteToPaletteConvert();
   testRGBToPaletteConvert();
   test16bitColorEndianness();
