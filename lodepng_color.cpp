@@ -1226,19 +1226,25 @@ unsigned convertRGBModel(unsigned char* out, const unsigned char* in,
 unsigned convertToSrgb(unsigned char* out, const unsigned char* in,
                        unsigned w, unsigned h,
                        const LodePNGState* state_in) {
+  unsigned error;
   LodePNGState srgb;
   lodepng_state_init(&srgb);
-  lodepng_color_mode_copy(&srgb.info_raw, &state_in->info_raw);
-  return convertRGBModel(out, in, w, h, &srgb, state_in, 1);
+  error = lodepng_color_mode_copy(&srgb.info_raw, &state_in->info_raw);
+  if(!error) error = convertRGBModel(out, in, w, h, &srgb, state_in, 1);
+  lodepng_state_cleanup(&srgb);
+  return error;
 }
 
 unsigned convertFromSrgb(unsigned char* out, const unsigned char* in,
                          unsigned w, unsigned h,
                          const LodePNGState* state_out) {
+  unsigned error;
   LodePNGState srgb;
   lodepng_state_init(&srgb);
-  lodepng_color_mode_copy(&srgb.info_raw, &state_out->info_raw);
-  return convertRGBModel(out, in, w, h, state_out, &srgb, 1);
+  error = lodepng_color_mode_copy(&srgb.info_raw, &state_out->info_raw);
+  if(!error) error = convertRGBModel(out, in, w, h, state_out, &srgb, 1);
+  lodepng_state_cleanup(&srgb);
+  return error;
 }
 
 #endif /*LODEPNG_COMPILE_ANCILLARY_CHUNKS*/

@@ -6552,7 +6552,8 @@ unsigned lodepng_encode(unsigned char** out, size_t* outsize,
   if(error) goto cleanup; /*error: invalid color type given*/
 
   /* color convert and compute scanline filter types */
-  CERROR_TRY_RETURN(lodepng_info_copy(&info, &state->info_png));
+  error = lodepng_info_copy(&info, &state->info_png);
+  if(error) goto cleanup;
   if(state->encoder.auto_convert) {
     LodePNGColorStats stats;
     unsigned allow_convert = 1;
