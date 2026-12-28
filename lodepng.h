@@ -1,7 +1,7 @@
 /*
 LodePNG version 20261207
 
-Copyright (c) 2005-2026 Lode Vandevenne
+Copyright (c) 2005-2027 Lode Vandevenne
 
 This software is provided 'as-is', without any express or implied
 warranty. In no event will the authors be held liable for any damages
@@ -951,10 +951,14 @@ Using this struct requires using lodepng_state_init to initialize it
 and using lodepng_state_cleanup to deconstruct it. If using C++, you can
 use lodepng::State instead which does those things automatically with RAII.
 
-While a LodePNGState can be reused once in a chain of lodepng_decode followed by
-lodepng_encode, it's not recommended to reuse it for multiple encode, decode
-or inspect calls, and if any such function returns an error code, the
-LodePNGState should not be reused at all as it can be in an unexpected state..
+LodePNGState may not be reused for multiple different decoding or encoding
+sessions. For example, don't use the same LodePNGState to use lodepng_inspect
+as well as lodepng_decode. One exception: it's ok to reuse it once in a chain of
+lodepng_decode followed by lodepng_encode as a way to re-encode a PNG image with
+the same properties (as long as the decode returned no error).
+
+If any function taking a LodePNGState returns an error, the LodePNGState may not
+be used for any further function call (but should still be cleaned up as usual).
 */
 typedef struct LodePNGState {
 #ifdef LODEPNG_COMPILE_DECODER
@@ -1197,7 +1201,9 @@ unsigned lodepng_save_file(const unsigned char* buffer, size_t buffersize, const
 namespace lodepng {
 #ifdef LODEPNG_COMPILE_PNG
 /* Wrapper around LodePNGState, which automatically calls lodepng_state_init in the constructor
-and lodepng_state_cleanup in the desctructor.*/
+and lodepng_state_cleanup in the desctructor. Just like LodePNGState, the lodepng::State may
+not be reused for different encoding or decoding sessions except for one decode followed
+by one encode, and may not be used after any function using it returned an error.*/
 class State : public LodePNGState {
   public:
     State();
