@@ -450,6 +450,12 @@ static unsigned parseICC(LodePNGICC* icc, const unsigned char* data, size_t size
           trc->type = 1; /* LUT */
           if(offset + count * 2 > size || count > 16777216) return 1; /* also avoid crazy count */
           trc->lut_size = count;
+          if(trc->lut) {
+            /* error: already allocated a lut for this TRC, this means the ICC profile has
+            a duplicate tag signature. This is explicitely disallowed by ICC v4.4, for older
+            versions this assumes this is malformed as well anyway.*/
+            return 1;
+          }
           trc->lut = (float*)lodepng_malloc(count * sizeof(float));
           for(j = 0; j < count; j++) {
             trc->lut[j] = decodeICCUint16(data, size, &offset) * (1.0f / 65535.0f);
