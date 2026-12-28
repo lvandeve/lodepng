@@ -1866,6 +1866,45 @@ void testChunkUtil() {
   ASSERT_NO_PNG_ERROR(lodepng::decode(image, w, h, png));
 }
 
+//Test insertChunks on PNGs that lack IEND, IDAT or PLTE: the locations of the critical
+//chunks must stay ordered, else reversed [first, last) ranges get inserted and the
+//original file is duplicated into the output.
+void testInsertChunksMissingCriticalChunks() {
+  std::cout << "testInsertChunksMissingCriticalChunks" << std::endl;
+  std::vector<unsigned char> png;
+  createComplexPNG(png);
+
+  std::vector<std::string> names[3];
+  std::vector<std::vector<unsigned char> > chunks[3];
+  assertNoError(lodepng::getChunks(names, chunks, png));
+
+  //a PNG that got truncated right before its IEND chunk (IEND has no data: 12 bytes)
+  std::vector<unsigned char> noiend(png.begin(), png.end() - 12);
+  std::vector<std::vector<unsigned char> > chunks2[3];
+  chunks2[2].push_back(chunks[2][0]);
+  std::vector<unsigned char> result = noiend;
+  assertNoError(lodepng::insertChunks(result, chunks2));
+  ASSERT_EQUALS(noiend.size() + chunks2[2][0].size(), result.size());
+  std::vector<unsigned char> prefix = result;
+  prefix.resize(noiend.size());
+  assertTrue(prefix == noiend, "original data not kept in front");
+
+  //a PNG with only the signature and IHDR: no PLTE, no IDAT and no IEND
+  std::vector<unsigned char> header(png.begin(), png.begin() + 8 + 25);
+  std::vector<std::vector<unsigned char> > chunks3[3];
+  chunks3[0].push_back(chunks[2][0]);
+  result = header;
+  assertNoError(lodepng::insertChunks(result, chunks3));
+  ASSERT_EQUALS(header.size() + chunks3[0][0].size(), result.size());
+  prefix = result;
+  prefix.resize(header.size());
+  assertTrue(prefix == header, "signature and IHDR no longer in front");
+
+  //insertChunks on a buffer too small to even hold the signature must report an error
+  std::vector<unsigned char> tiny(4, 0);
+  assertTrue(lodepng::insertChunks(tiny, chunks3) != 0, "expected error on non-PNG input");
+}
+
 //Test that when decoding to 16-bit per channel, it always uses big endian consistently.
 //It should always output big endian, the convention used inside of PNG, even though x86 CPU's are little endian.
 void test16bitColorEndianness() {
@@ -4049,6 +4088,7 @@ void doMain() {
 
   //lodepng_util
   testChunkUtil();
+  testInsertChunksMissingCriticalChunks();
   testGetFilterTypes();
 
   //lodepng_color
