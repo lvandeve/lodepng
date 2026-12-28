@@ -1,7 +1,7 @@
 /*
 LodePNG Unit Test
 
-Copyright (c) 2005-2026 Lode Vandevenne
+Copyright (c) 2005-2027 Lode Vandevenne
 
 This software is provided 'as-is', without any express or implied
 warranty. In no event will the authors be held liable for any damages
@@ -23,7 +23,7 @@ freely, subject to the following restrictions:
     distribution.
 */
 
-//g++ lodepng.cpp lodepng_util.cpp lodepng_unittest.cpp -Wall -Wextra -Wsign-conversion -pedantic -ansi -O3
+//g++ lodepng.cpp lodepng_color.cpp lodepng_util.cpp lodepng_unittest.cpp -Wall -Wextra -Wsign-conversion -pedantic -ansi -O3
 
 /*
 Testing instructions:
@@ -31,7 +31,7 @@ Testing instructions:
 *) Ensure no tests commented out below or early return in doMain
 
 *) Compile with g++ with all warnings and run the unit test
-g++ lodepng.cpp lodepng_util.cpp lodepng_unittest.cpp -Werror -Wall -Wextra -Wsign-conversion -Wshadow -pedantic -ansi -O3 && ./a.out
+g++ lodepng.cpp lodepng_color.cpp lodepng_util.cpp lodepng_unittest.cpp -Werror -Wall -Wextra -Wsign-conversion -Wshadow -pedantic -ansi -O3 && ./a.out
 
 *) Compile with clang, which may sometimes give different warnings
 clang++ lodepng.cpp -c -Werror -Wall -Wextra -Wsign-conversion -Wshorten-64-to-32 -Wshadow -pedantic -ansi -O3
@@ -61,7 +61,7 @@ g++ -I ./ lodepng.cpp examples/''*.cpp -Werror -W -Wall -ansi -pedantic -O3 -c
 mv lodepng.cpp lodepng.c ; gcc -I ./ lodepng.c examples/''*.c -Werror -W -Wall -ansi -pedantic -O3 -c ; mv lodepng.c lodepng.cpp
 
 *) Check pngdetail.cpp:
-g++ lodepng.cpp lodepng_util.cpp pngdetail.cpp -Werror -W -Wall -ansi -pedantic -O3 -o pngdetail
+g++ lodepng.cpp lodepng_color.cpp lodepng_util.cpp pngdetail.cpp -Werror -W -Wall -ansi -pedantic -O3 -o pngdetail
 ./pngdetail testdata/PngSuite/basi0g01.png
 
 *) Test compiling with some code sections with #defines disabled, for unused static function warnings etc...
@@ -93,17 +93,17 @@ clang++ --analyze -Xanalyzer -analyzer-output=html lodepng.cpp
 
 *) check for memory leaks and vulnerabilities with valgrind
 (DISABLE_SLOW disables a few tests that are very slow with valgrind)
-g++ -DDISABLE_SLOW lodepng.cpp lodepng_util.cpp lodepng_unittest.cpp -Wall -Wextra -pedantic -ansi -O3 -DLODEPNG_MAX_ALLOC=100000000 && valgrind --leak-check=full --track-origins=yes ./a.out
+g++ -DDISABLE_SLOW lodepng.cpp lodepng_color.cpp lodepng_util.cpp lodepng_unittest.cpp -Wall -Wextra -pedantic -ansi -O3 -DLODEPNG_MAX_ALLOC=100000000 && valgrind --leak-check=full --track-origins=yes ./a.out
 
 *) Try with clang++ and address sanitizer (to get line numbers, make sure 'llvm' is also installed to get 'llvm-symbolizer'
-clang++ -O3 -fsanitize=address,undefined lodepng.cpp lodepng_util.cpp lodepng_unittest.cpp -Werror -Wall -Wextra -Wshadow -pedantic -ansi && ASAN_OPTIONS=allocator_may_return_null=1 ./a.out
+clang++ -O3 -fsanitize=address,undefined lodepng.cpp lodepng_color.cpp lodepng_util.cpp lodepng_unittest.cpp -Werror -Wall -Wextra -Wshadow -pedantic -ansi && ASAN_OPTIONS=allocator_may_return_null=1 ./a.out
 
-clang++ -g3 -fsanitize=address,undefined lodepng.cpp lodepng_util.cpp lodepng_unittest.cpp -Werror -Wall -Wextra -Wshadow -pedantic -ansi && ASAN_OPTIONS=allocator_may_return_null=1 ./a.out
+clang++ -g3 -fsanitize=address,undefined lodepng.cpp lodepng_color.cpp lodepng_util.cpp lodepng_unittest.cpp -Werror -Wall -Wextra -Wshadow -pedantic -ansi && ASAN_OPTIONS=allocator_may_return_null=1 ./a.out
 
 *) remove "#include <iostream>" from lodepng.cpp if it's still in there (some are legit)
-cat lodepng.cpp lodepng_util.cpp | grep iostream
-cat lodepng.cpp lodepng_util.cpp | grep stdio
-cat lodepng.cpp lodepng_util.cpp | grep "#include"
+cat lodepng.cpp lodepng_color.cpp lodepng_util.cpp | grep iostream
+cat lodepng.cpp lodepng_color.cpp lodepng_util.cpp | grep stdio
+cat lodepng.cpp lodepng_color.cpp lodepng_util.cpp | grep "#include"
 
 *) try the Makefile
 make clean && make -j
@@ -128,6 +128,7 @@ git difftool -y
 */
 
 #include "lodepng.h"
+#include "lodepng_color.h"
 #include "lodepng_util.h"
 
 #include <cmath>
@@ -1078,7 +1079,7 @@ void testColorConvert() {
   colorConvertTest("11111111 11111111 11111111 11111111 11111111 11111111 00000000 00000000 00000000 00000000 00000000 00000000", LCT_RGB, 16, "10", LCT_GREY, 1);
 }
 
-//This tests color conversions from any color model to any color model, with any bit depth
+//This tests color conversions from any color type to any color type, with any bit depth
 //But it tests only with colors black and white, because that are the only colors every single model supports
 void testColorConvert2() {
   std::cout << "testColorConvert2" << std::endl;
@@ -2035,8 +2036,8 @@ void addColor16(std::vector<unsigned char>& colors, unsigned short r, unsigned s
 // Tests auto_convert
 // colors is in RGBA, inbitdepth must be 8 or 16, the amount of bits per channel.
 // colortype and bitdepth are the expected values. insize is amount of pixels. So the amount of bytes is insize * 4 * (inbitdepth / 8)
-void testAutoColorModel(const std::vector<unsigned char>& colors, unsigned inbitdepth, LodePNGColorType colortype, unsigned bitdepth, bool key) {
-  std::cout << "testAutoColorModel " << inbitdepth << " " << colortype << " " << bitdepth << " " << key << std::endl;
+void testAutoColorType(const std::vector<unsigned char>& colors, unsigned inbitdepth, LodePNGColorType colortype, unsigned bitdepth, bool key) {
+  std::cout << "testAutoColorType " << inbitdepth << " " << colortype << " " << bitdepth << " " << key << std::endl;
   size_t innum = colors.size() / 4 * inbitdepth / 8;
   size_t num = innum < 65536 ? 65536 : innum; // Make image bigger so the convert doesn't avoid palette due to small image.
   std::vector<unsigned char> colors2(num * 4 * (inbitdepth / 8));
@@ -2060,154 +2061,154 @@ void testAutoColorModel(const std::vector<unsigned char>& colors, unsigned inbit
   else { for(size_t i = 0; i < colors.size() / 2; i++) ASSERT_EQUALS(colors[i * 2], decoded[i]); }
 }
 
-void testAutoColorModels() {
+void testAutoColorTypes() {
   // 1-bit gray
   std::vector<unsigned char> gray1;
   for(size_t i = 0; i < 2; i++) addColor(gray1, i * 255, i * 255, i * 255, 255);
-  testAutoColorModel(gray1, 8, LCT_GREY, 1, false);
+  testAutoColorType(gray1, 8, LCT_GREY, 1, false);
 
   // 2-bit gray
   std::vector<unsigned char> gray2;
   for(size_t i = 0; i < 4; i++) addColor(gray2, i * 85, i * 85, i * 85, 255);
-  testAutoColorModel(gray2, 8, LCT_GREY, 2, false);
+  testAutoColorType(gray2, 8, LCT_GREY, 2, false);
 
   // 4-bit gray
   std::vector<unsigned char> gray4;
   for(size_t i = 0; i < 16; i++) addColor(gray4, i * 17, i * 17, i * 17, 255);
-  testAutoColorModel(gray4, 8, LCT_GREY, 4, false);
+  testAutoColorType(gray4, 8, LCT_GREY, 4, false);
 
   // 8-bit gray
   std::vector<unsigned char> gray8;
   for(size_t i = 0; i < 256; i++) addColor(gray8, i, i, i, 255);
-  testAutoColorModel(gray8, 8, LCT_GREY, 8, false);
+  testAutoColorType(gray8, 8, LCT_GREY, 8, false);
 
   // 16-bit gray
   std::vector<unsigned char> gray16;
   for(size_t i = 0; i < 257; i++) addColor16(gray16, i, i, i, 65535);
-  testAutoColorModel(gray16, 16, LCT_GREY, 16, false);
+  testAutoColorType(gray16, 16, LCT_GREY, 16, false);
 
   // 8-bit gray+alpha
   std::vector<unsigned char> gray8a;
   for(size_t i = 0; i < 17; i++) addColor(gray8a, i, i, i, i);
-  testAutoColorModel(gray8a, 8, LCT_PALETTE, 8, false);
+  testAutoColorType(gray8a, 8, LCT_PALETTE, 8, false);
   // palette not possible, becomes gray alpha
   for(size_t i = 0; i < 256; i++) addColor(gray8a, i, i, i, i ^ 1);
-  testAutoColorModel(gray8a, 8, LCT_GREY_ALPHA, 8, false);
+  testAutoColorType(gray8a, 8, LCT_GREY_ALPHA, 8, false);
 
   // 16-bit gray+alpha
   std::vector<unsigned char> gray16a;
   for(size_t i = 0; i < 257; i++) addColor16(gray16a, i, i, i, i);
-  testAutoColorModel(gray16a, 16, LCT_GREY_ALPHA, 16, false);
+  testAutoColorType(gray16a, 16, LCT_GREY_ALPHA, 16, false);
 
 
   // various palette tests
   std::vector<unsigned char> palette;
   addColor(palette, 0, 0, 1, 255);
-  testAutoColorModel(palette, 8, LCT_PALETTE, 1, false);
+  testAutoColorType(palette, 8, LCT_PALETTE, 1, false);
   addColor(palette, 0, 0, 2, 255);
-  testAutoColorModel(palette, 8, LCT_PALETTE, 1, false);
+  testAutoColorType(palette, 8, LCT_PALETTE, 1, false);
   for(int i = 3; i <= 4; i++) addColor(palette, 0, 0, i, 255);
-  testAutoColorModel(palette, 8, LCT_PALETTE, 2, false);
+  testAutoColorType(palette, 8, LCT_PALETTE, 2, false);
   for(int i = 5; i <= 7; i++) addColor(palette, 0, 0, i, 255);
-  testAutoColorModel(palette, 8, LCT_PALETTE, 4, false);
+  testAutoColorType(palette, 8, LCT_PALETTE, 4, false);
   for(int i = 8; i <= 17; i++) addColor(palette, 0, 0, i, 255);
-  testAutoColorModel(palette, 8, LCT_PALETTE, 8, false);
+  testAutoColorType(palette, 8, LCT_PALETTE, 8, false);
   addColor(palette, 0, 0, 18, 0); // transparent
-  testAutoColorModel(palette, 8, LCT_PALETTE, 8, false);
+  testAutoColorType(palette, 8, LCT_PALETTE, 8, false);
   addColor(palette, 0, 0, 18, 1); // translucent
-  testAutoColorModel(palette, 8, LCT_PALETTE, 8, false);
+  testAutoColorType(palette, 8, LCT_PALETTE, 8, false);
 
   // 1-bit gray + alpha not possible, becomes palette
   std::vector<unsigned char> gray1a;
   for(size_t i = 0; i < 2; i++) addColor(gray1a, i, i, i, 128);
-  testAutoColorModel(gray1a, 8, LCT_PALETTE, 1, false);
+  testAutoColorType(gray1a, 8, LCT_PALETTE, 1, false);
 
   // 2-bit gray + alpha not possible, becomes palette
   std::vector<unsigned char> gray2a;
   for(size_t i = 0; i < 4; i++) addColor(gray2a, i, i, i, 128);
-  testAutoColorModel(gray2a, 8, LCT_PALETTE, 2, false);
+  testAutoColorType(gray2a, 8, LCT_PALETTE, 2, false);
 
   // 4-bit gray + alpha not possible, becomes palette
   std::vector<unsigned char> gray4a;
   for(size_t i = 0; i < 16; i++) addColor(gray4a, i, i, i, 128);
-  testAutoColorModel(gray4a, 8, LCT_PALETTE, 4, false);
+  testAutoColorType(gray4a, 8, LCT_PALETTE, 4, false);
 
   // 8-bit rgb
   std::vector<unsigned char> rgb = gray8;
   addColor(rgb, 255, 0, 0, 255);
-  testAutoColorModel(rgb, 8, LCT_RGB, 8, false);
+  testAutoColorType(rgb, 8, LCT_RGB, 8, false);
 
   // 8-bit rgb + key
   std::vector<unsigned char> rgb_key = rgb;
   addColor(rgb_key, 128, 0, 0, 0);
-  testAutoColorModel(rgb_key, 8, LCT_RGB, 8, true);
+  testAutoColorType(rgb_key, 8, LCT_RGB, 8, true);
 
   // 8-bit rgb, not key due to edge case: single key color, but opaque color has same RGB value
   std::vector<unsigned char> rgb_key2 = rgb_key;
   addColor(rgb_key2, 128, 0, 0, 255); // same color but opaque ==> no more key
-  testAutoColorModel(rgb_key2, 8, LCT_RGBA, 8, false);
+  testAutoColorType(rgb_key2, 8, LCT_RGBA, 8, false);
 
   // 8-bit rgb, not key due to semi translucent
   std::vector<unsigned char> rgb_key3 = rgb_key;
   addColor(rgb_key3, 128, 0, 0, 255); // semi-translucent ==> no more key
-  testAutoColorModel(rgb_key3, 8, LCT_RGBA, 8, false);
+  testAutoColorType(rgb_key3, 8, LCT_RGBA, 8, false);
 
   // 8-bit rgb, not key due to multiple transparent colors
   std::vector<unsigned char> rgb_key4 = rgb_key;
   addColor(rgb_key4, 128, 0, 0, 255);
   addColor(rgb_key4, 129, 0, 0, 255); // two different transparent colors ==> no more key
-  testAutoColorModel(rgb_key4, 8, LCT_RGBA, 8, false);
+  testAutoColorType(rgb_key4, 8, LCT_RGBA, 8, false);
 
   // 1-bit gray with key
   std::vector<unsigned char> gray1_key = gray1;
   gray1_key[7] = 0;
-  testAutoColorModel(gray1_key, 8, LCT_GREY, 1, true);
+  testAutoColorType(gray1_key, 8, LCT_GREY, 1, true);
 
   // 2-bit gray with key
   std::vector<unsigned char> gray2_key = gray2;
   gray2_key[7] = 0;
-  testAutoColorModel(gray2_key, 8, LCT_GREY, 2, true);
+  testAutoColorType(gray2_key, 8, LCT_GREY, 2, true);
 
   // 4-bit gray with key
   std::vector<unsigned char> gray4_key = gray4;
   gray4_key[7] = 0;
-  testAutoColorModel(gray4_key, 8, LCT_GREY, 4, true);
+  testAutoColorType(gray4_key, 8, LCT_GREY, 4, true);
 
   // 8-bit gray with key
   std::vector<unsigned char> gray8_key = gray8;
   gray8_key[7] = 0;
-  testAutoColorModel(gray8_key, 8, LCT_GREY, 8, true);
+  testAutoColorType(gray8_key, 8, LCT_GREY, 8, true);
 
   // 16-bit gray with key
   std::vector<unsigned char> gray16_key = gray16;
   gray16_key[14] = gray16_key[15] = 0;
-  testAutoColorModel(gray16_key, 16, LCT_GREY, 16, true);
+  testAutoColorType(gray16_key, 16, LCT_GREY, 16, true);
 
   // a single 16-bit color, can't become palette due to being 16-bit
   std::vector<unsigned char> small16;
   addColor16(small16, 1, 0, 0, 65535);
-  testAutoColorModel(small16, 16, LCT_RGB, 16, false);
+  testAutoColorType(small16, 16, LCT_RGB, 16, false);
 
   std::vector<unsigned char> small16a;
   addColor16(small16a, 1, 0, 0, 1);
-  testAutoColorModel(small16a, 16, LCT_RGBA, 16, false);
+  testAutoColorType(small16a, 16, LCT_RGBA, 16, false);
 
   // what we provide as 16-bit is actually representable as 8-bit, so 8-bit palette expected for single color
   std::vector<unsigned char> not16;
   addColor16(not16, 257, 257, 257, 0);
-  testAutoColorModel(not16, 16, LCT_PALETTE, 1, false);
+  testAutoColorType(not16, 16, LCT_PALETTE, 1, false);
 
   // the rgb color is representable as 8-bit, but the alpha channel only as 16-bit, so ensure it uses 16-bit and not palette for this single color
   std::vector<unsigned char> alpha16;
   addColor16(alpha16, 257, 0, 0, 10000);
-  testAutoColorModel(alpha16, 16, LCT_RGBA, 16, false);
+  testAutoColorType(alpha16, 16, LCT_RGBA, 16, false);
 
   // 1-bit gray, with attempt to get color key but can't do it due to opaque color with same value
   std::vector<unsigned char> gray1k;
   addColor(gray1k, 0, 0, 0, 255);
   addColor(gray1k, 255, 255, 255, 255);
   addColor(gray1k, 255, 255, 255, 0);
-  testAutoColorModel(gray1k, 8, LCT_PALETTE, 2, false);
+  testAutoColorType(gray1k, 8, LCT_PALETTE, 2, false);
 }
 
 void testPaletteToPaletteDecode() {
@@ -4032,12 +4033,8 @@ void doMain() {
   testPaletteToPaletteConvert();
   testRGBToPaletteConvert();
   test16bitColorEndianness();
-  testAutoColorModels();
+  testAutoColorTypes();
   testNoAutoConvert();
-  testChrmToSrgb();
-  testXYZ();
-  testICC();
-  testICCGray();
 
   //Zlib
   testCompressZlib();
@@ -4053,6 +4050,12 @@ void doMain() {
   //lodepng_util
   testChunkUtil();
   testGetFilterTypes();
+
+  //lodepng_color
+  testChrmToSrgb();
+  testXYZ();
+  testICC();
+  testICCGray();
 
   std::cout << "\ntest successful" << std::endl;
 }

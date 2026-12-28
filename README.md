@@ -73,3 +73,27 @@ way to use that one is to include its source files in your program. The Makefile
 only builds development and testing utilities. It can be used as follows:
 
 `make -j`
+
+### Optional Utilities
+
+lodepng_util.cpp contains utility functions to read internal details of PNG
+files such as chunks or filter types. These are not needed for normal PNG
+encoding or decoding, only for very specific use cases that require to know this
+type of PNG image details.
+
+lodepng_color.cpp contains utility functions for color space conversions using
+color profiles (ICC, sRGB, etc...) that can be encoded within PNG images. These
+utilities are not needed to just encode/decode the pixel color bytes from the
+PNG image, nor to get/set the ICC profile or other color model information
+itself, nor to deal with the regular RGB vs grayscale vs palette color types
+that PNG images support, this is only an optional tool for handling conversions
+to specific color spaces (e.g. for HDR and wide gamut). Note that you can also
+use well established libraries like lcms2 for this instead.
+
+pngdetail.cpp is a command line utility that can show metadata and internals of
+PNG images, for manual debugging and testing, and is not needed as part of the
+LodePNG library.
+
+All these utilities (and any other file other than lodepng.cpp and lodepng.h)
+are optional, only include them in your project if actually needed, to reduce
+the amount of parsing code and attack surface in your project.

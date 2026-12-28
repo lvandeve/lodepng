@@ -18,7 +18,7 @@ all: unittest benchmark pngdetail showpng
 	@mkdir -p `dirname $@`
 	$(CXX) -I ./ $(CXXFLAGS) -c $< -o $@
 
-unittest: lodepng.o lodepng_util.o lodepng_unittest.o
+unittest: lodepng.o lodepng_color.o  lodepng_util.o lodepng_unittest.o
 	$(CXX) $^ $(CXXFLAGS) -o $@
 
 benchmark: lodepng.o lodepng_benchmark.o
@@ -31,4 +31,4 @@ showpng: lodepng.o examples/example_sdl.o
 	$(CXX) -I ./ $^ $(CXXFLAGS) -lSDL2 -o $@
 
 clean:
-	rm -f unittest benchmark pngdetail showpng lodepng_unittest.o lodepng_benchmark.o lodepng.o lodepng_util.o pngdetail.o examples/example_sdl.o
+	rm -f unittest benchmark pngdetail showpng lodepng_unittest.o lodepng_benchmark.o lodepng.o lodepng_color.o lodepng_util.o pngdetail.o examples/example_sdl.o
