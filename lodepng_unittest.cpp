@@ -3519,6 +3519,41 @@ void testICCGray() {
       ASSERT_NEAR(im[i], im3[i], tolerance);
     }
   }
+
+  // Grayscale ICC profile, but with RGBA pixels: all 3 channels must use the gray TRC
+  {
+    lodepng::State state_rgba; // info_raw is 8-bit RGBA by default
+    lodepng_set_icc(&state_rgba.info_png, "gray22", icc22.data(), icc22.size());
+
+    std::vector<unsigned char> rgba(w * h * 4, 255);
+    std::vector<float> rgbaf(w * h * 4, 1.0f);
+    for(size_t i = 0; i < im.size(); i++) {
+      for(size_t c = 0; c < 3; c++) {
+        rgba[i * 4 + c] = im[i];
+        rgbaf[i * 4 + c] = im[i] / 255.0f;
+      }
+    }
+
+    // integer output, must match the result for greyscale pixels
+    std::vector<unsigned char> gray2(w * h, 255);
+    assertNoError(convertFromSrgb(gray2.data(), im.data(), w, h, &state22));
+    std::vector<unsigned char> rgba2(w * h * 4, 255);
+    assertNoError(convertFromSrgb(rgba2.data(), rgba.data(), w, h, &state_rgba));
+    for(size_t i = 0; i < im.size(); i++) {
+      for(size_t c = 0; c < 3; c++) {
+        ASSERT_NEAR(gray2[i], rgba2[i * 4 + c], 1);
+      }
+    }
+
+    // floating point input, must match the result for integer input
+    float whitepoint[3];
+    std::vector<float> xyz(w * h * 4), xyzf(w * h * 4);
+    assertNoError(lodepng::convertToXYZ(xyz.data(), whitepoint, rgba.data(), w, h, &state_rgba));
+    assertNoError(lodepng::convertToXYZFloat(xyzf.data(), whitepoint, rgbaf.data(), w, h, &state_rgba));
+    for(size_t i = 0; i < xyz.size(); i++) {
+      ASSERT_NEAR(xyz[i], xyzf[i], 0.001f);
+    }
+  }
 }
 
 // input is base64-encoded png image and base64-encoded RGBA pixels (8 bit per channel)
