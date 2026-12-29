@@ -828,7 +828,8 @@ static unsigned convertToXYZ_gamma(float* out, const float* in, unsigned w, unsi
     for(i = 0; i < n; i++) {
       for(c = 0; c < 3; c++) {
         /* TODO: this is likely very slow */
-        out[i * 4 + c] = iccForwardTRC(&icc->trc[c], in[i * 4 + c]);
+        /* grayscale profiles only have the first TRC, use it for all channels */
+        out[i * 4 + c] = iccForwardTRC(&icc->trc[icc->inputspace == 2 ? c : 0], in[i * 4 + c]);
       }
     }
   } else if(info->gama_defined && !info->srgb_defined) {
@@ -1077,7 +1078,8 @@ static unsigned convertFromXYZ_gamma(float* im, unsigned w, unsigned h,
     for(i = 0; i < n; i++) {
       for(c = 0; c < 3; c++) {
         /* TODO: this is likely very slow */
-        im[i * 4 + c] = iccBackwardTRC(&icc->trc[c], im[i * 4 + c]);
+        /* grayscale profiles only have the first TRC, use it for all channels */
+        im[i * 4 + c] = iccBackwardTRC(&icc->trc[icc->inputspace == 2 ? c : 0], im[i * 4 + c]);
       }
     }
   } else if(info->gama_defined && !info->srgb_defined) {
