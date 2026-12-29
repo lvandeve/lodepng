@@ -94,6 +94,7 @@ unsigned getChunks(std::vector<std::string> names[3],
 unsigned insertChunks(std::vector<unsigned char>& png,
                       const std::vector<std::vector<unsigned char> > chunks[3]) {
   const unsigned char *chunk, *begin, *end;
+  if(png.size() < 8) return 1; // too small to contain the signature, not a PNG
   end = &png.back() + 1;
   begin = chunk = &png.front() + 8;
 
@@ -118,6 +119,12 @@ unsigned insertChunks(std::vector<unsigned char>& png,
 
     chunk = lodepng_chunk_next_const(chunk, end);
   }
+
+  // A PNG missing IEND, IDAT or PLTE, or having them in the wrong order, leaves the
+  // locations above at 0 or out of order, which would make the ranges below reversed.
+  if(l2 == 0) l2 = (long)png.size();
+  if(l1 == 0 || l1 > l2) l1 = l2;
+  if(l0 == 0 || l0 > l1) l0 = l1;
 
   std::vector<unsigned char> result;
   result.insert(result.end(), png.begin(), png.begin() + l0);
