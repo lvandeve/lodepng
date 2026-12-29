@@ -294,8 +294,9 @@ static unsigned ucvector_reserve(ucvector* p, size_t size) {
 
 /*returns 1 if success, 0 if failure ==> nothing done*/
 static unsigned ucvector_resize(ucvector* p, size_t size) {
+  if(!ucvector_reserve(p, size)) return 0;
   p->size = size;
-  return ucvector_reserve(p, size);
+  return 1; /*success*/
 }
 
 static ucvector ucvector_init(unsigned char* buffer, size_t size) {
