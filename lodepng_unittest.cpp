@@ -2282,6 +2282,35 @@ void testPaletteToPaletteDecode2() {
   free(image2);
 }
 
+//Decoding to LCT_PALETTE without giving a palette is allowed and returns the raw
+//indices, so info_raw then has colortype palette but no palette data. Encoding
+//that image again must report that rather than read the absent palette.
+void testEncodePaletteRawModeWithoutPalette() {
+  std::cout << "testEncodePaletteRawModeWithoutPalette" << std::endl;
+  //2-bit palette image, same as in testPaletteToPaletteDecode2
+  std::string base64 = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgAgMAAAAOFJJnAAAADFBMVEX/AAAA/wAAAP/////7AGD2AAAAE0lEQVR4AWMQhAKG3VCALDIqAgDl2WYBCQHY9gAAAABJRU5ErkJggg==";
+  std::vector<unsigned char> png;
+  fromBase64(png, base64);
+
+  lodepng::State state;
+  state.info_raw.colortype = LCT_PALETTE;
+  state.info_raw.bitdepth = 8;
+  std::vector<unsigned char> image;
+  unsigned width, height;
+  ASSERT_EQUALS(0, lodepng::decode(image, width, height, state, png));
+  ASSERT_EQUALS(32, width);
+  ASSERT_EQUALS(32, height);
+  ASSERT_EQUALS(0, state.info_raw.palettesize);
+
+  std::vector<unsigned char> png2;
+  ASSERT_EQUALS(107, lodepng::encode(png2, image, width, height, state));
+
+  //the public stats function has the same contract
+  LodePNGColorStats stats;
+  lodepng_color_stats_init(&stats);
+  ASSERT_EQUALS(107, lodepng_compute_color_stats(&stats, &image[0], width, height, &state.info_raw));
+}
+
 void assertColorProfileDataEqual(const lodepng::State& a, const lodepng::State& b) {
   ASSERT_EQUALS(a.info_png.gama_defined, b.info_png.gama_defined);
   if(a.info_png.gama_defined) {
@@ -4017,6 +4046,7 @@ void doMain() {
   testEncoderErrors();
   testPaletteToPaletteDecode();
   testPaletteToPaletteDecode2();
+  testEncodePaletteRawModeWithoutPalette();
   testColorProfile();
   testExif();
   testBkgdChunk();
