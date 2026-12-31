@@ -483,3 +483,32 @@ TEST(LodePNGColor, ICCGray) {
     }
   }
 }
+
+// convertToSrgb and convertFromSrgb copy the given raw color mode into an internal
+// LodePNGState. For a palette raw color mode that copy owns a palette, so the internal
+// state must be cleaned up again: run this under ASan/valgrind to catch it if it isn't.
+TEST(LodePNGColor, SrgbConvertPaletteRawMode) {
+  unsigned w = 4, h = 2;
+  lodepng::State state;
+  state.info_raw.colortype = LCT_PALETTE;
+  state.info_raw.bitdepth = 8;
+  state.info_png.color.colortype = LCT_PALETTE;
+  state.info_png.color.bitdepth = 8;
+  for(unsigned i = 0; i < 4; i++) {
+    unsigned char r = (unsigned char)(i * 64), g = (unsigned char)(255 - i * 64), b = (unsigned char)i;
+    assertNoError(lodepng_palette_add(&state.info_raw, r, g, b, 255));
+    assertNoError(lodepng_palette_add(&state.info_png.color, r, g, b, 255));
+  }
+
+  std::vector<unsigned char> im(w * h);
+  for(size_t i = 0; i < im.size(); i++) im[i] = (unsigned char)(i & 3u);
+
+  // no color model chunks are set, so both directions are the identity on the palette indices
+  std::vector<unsigned char> im2(w * h, 255);
+  assertNoError(convertToSrgb(im2.data(), im.data(), w, h, &state));
+  ASSERT_EQUALS(im, im2);
+
+  std::vector<unsigned char> im3(w * h, 255);
+  assertNoError(convertFromSrgb(im3.data(), im2.data(), w, h, &state));
+  ASSERT_EQUALS(im, im3);
+}
