@@ -4068,6 +4068,11 @@ unsigned lodepng_compute_color_stats(LodePNGColorStats* stats,
   unsigned maxnumcolors = 257;
   if(bpp <= 8) maxnumcolors = LODEPNG_MIN(257, stats->numcolors + (1u << bpp));
 
+  if(mode_in->colortype == LCT_PALETTE && !mode_in->palette) {
+    /*the pixel getters below index the palette without bounds check, see lodepng_color_mode_alloc_palette*/
+    return 107; /*error: must provide palette if input mode is palette*/
+  }
+
   stats->numpixels += numpixels;
 
   /*if palette not allowed, no need to compute numcolors*/
