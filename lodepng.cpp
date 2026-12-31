@@ -1,5 +1,5 @@
 /*
-LodePNG version 20261207
+LodePNG version 20261231
 
 Copyright (c) 2005-2027 Lode Vandevenne
 
@@ -44,7 +44,7 @@ Rename this file to lodepng.cpp to use it for C++, or to lodepng.c to use it for
 #pragma warning( disable : 4996 ) /*VS does not like fopen, but fopen_s is not standard C so unusable here*/
 #endif /*_MSC_VER */
 
-const char* LODEPNG_VERSION_STRING = "20261207";
+const char* LODEPNG_VERSION_STRING = "20261231";
 
 /*
 This source file is divided into the following large parts. The code sections
@@ -5334,14 +5334,26 @@ static void decodeGeneric(unsigned char** out, unsigned* w, unsigned* h,
 
   /*for unknown chunk order*/
   unsigned unknown = 0;
-  /*the PNG specification allows at most one PLTE and one tRNS chunk, both
-  before the IDAT chunks. A second one would silently replace or merge the
-  palette/alpha values from the first one, and one after IDAT would apply
-  retroactively, so such files render differently in different decoders.*/
-  unsigned seen_plte = 0;
-  unsigned seen_trns = 0;
-  unsigned seen_idat = 0;
+  /*keep track of seen chunks and ordering for checking duplication and misordering
+  of chunks disallowed by the spec.*/
+  unsigned seen_IDAT = 0;
+  unsigned seen_PLTE = 0;
+  unsigned seen_tRNS = 0;
+  unsigned after_palette = 0; /* chunk that must be after PLTE seen (according to spec: bKGD, hIST or tRNS)*/
 #ifdef LODEPNG_COMPILE_ANCILLARY_CHUNKS
+  unsigned seen_bKGD = 0;
+  unsigned seen_tIME = 0;
+  unsigned seen_pHYs = 0;
+  unsigned seen_gAMA = 0;
+  unsigned seen_cHRM = 0;
+  unsigned seen_sRGB = 0;
+  unsigned seen_iCCP = 0;
+  unsigned seen_cICP = 0;
+  unsigned seen_mDCV = 0;
+  unsigned seen_cLLI = 0;
+  unsigned seen_eXIf = 0;
+  unsigned seen_sBIT = 0;
+
   unsigned critical_pos = 1; /*1 = after IHDR, 2 = after PLTE, 3 = after IDAT*/
 #endif /*LODEPNG_COMPILE_ANCILLARY_CHUNKS*/
 
@@ -5399,7 +5411,7 @@ static void decodeGeneric(unsigned char** out, unsigned* w, unsigned* h,
       if(newsize > insize) CERROR_BREAK(state->error, 95);
       lodepng_memcpy(idat + idatsize, data, chunkLength);
       idatsize += chunkLength;
-      seen_idat = 1;
+      seen_IDAT = 1;
 #ifdef LODEPNG_COMPILE_ANCILLARY_CHUNKS
       critical_pos = 3;
 #endif /*LODEPNG_COMPILE_ANCILLARY_CHUNKS*/
@@ -5408,8 +5420,9 @@ static void decodeGeneric(unsigned char** out, unsigned* w, unsigned* h,
       IEND = 1;
     } else if(lodepng_chunk_type_equals(chunk, "PLTE")) {
       /*palette chunk (PLTE)*/
-      if(seen_plte || seen_idat) CERROR_BREAK(state->error, 124); /*duplicate or misplaced PLTE chunk*/
-      seen_plte = 1;
+      /*not allowed to appear more than once, after IDAT, or after particular other chunks*/
+      if(seen_PLTE || seen_IDAT || after_palette) CERROR_BREAK(state->error, 124);
+      seen_PLTE = 1;
       state->error = readChunk_PLTE(&state->info_png.color, data, chunkLength);
       if(state->error) break;
 #ifdef LODEPNG_COMPILE_ANCILLARY_CHUNKS
@@ -5419,13 +5432,17 @@ static void decodeGeneric(unsigned char** out, unsigned* w, unsigned* h,
       /*palette transparency chunk (tRNS). Even though this one is an ancillary chunk , it is still compiled
       in without 'LODEPNG_COMPILE_ANCILLARY_CHUNKS' because it contains essential color information that
       affects the alpha channel of pixels. */
-      if(seen_trns || seen_idat) CERROR_BREAK(state->error, 124); /*duplicate or misplaced tRNS chunk*/
-      seen_trns = 1;
+      if(seen_tRNS || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced tRNS chunk*/
+      seen_tRNS = 1;
+      after_palette = 1;
       state->error = readChunk_tRNS(&state->info_png.color, data, chunkLength);
       if(state->error) break;
 #ifdef LODEPNG_COMPILE_ANCILLARY_CHUNKS
       /*background color chunk (bKGD)*/
     } else if(lodepng_chunk_type_equals(chunk, "bKGD")) {
+      if(seen_bKGD || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_bKGD = 1;
+      after_palette = 1;
       state->error = readChunk_bKGD(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "tEXt")) {
@@ -5447,36 +5464,60 @@ static void decodeGeneric(unsigned char** out, unsigned* w, unsigned* h,
         if(state->error) break;
       }
     } else if(lodepng_chunk_type_equals(chunk, "tIME")) {
+      if(seen_tIME) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_tIME = 1;
       state->error = readChunk_tIME(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "pHYs")) {
+      if(seen_pHYs || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_pHYs = 1;
       state->error = readChunk_pHYs(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "gAMA")) {
+      if(seen_gAMA || seen_PLTE || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_gAMA = 1;
       state->error = readChunk_gAMA(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "cHRM")) {
+      if(seen_cHRM || seen_PLTE || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_cHRM = 1;
       state->error = readChunk_cHRM(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "sRGB")) {
+      /*the spec also says it should not appear with iCCP, it doesn't say "shall not" so not forcing this here*/
+      if(seen_sRGB || seen_PLTE || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_sRGB = 1;
       state->error = readChunk_sRGB(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "iCCP")) {
+      /*the spec also says it should not appear with sRGB, it doesn't say "shall not" so not forcing this here*/
+      if(seen_iCCP || seen_PLTE || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_iCCP = 1;
       state->error = readChunk_iCCP(&state->info_png, &state->decoder, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "cICP")) {
+      if(seen_cICP || seen_PLTE || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_cICP = 1;
       state->error = readChunk_cICP(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "mDCV")) {
+      if(seen_mDCV || seen_PLTE || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_mDCV = 1;
       state->error = readChunk_mDCV(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "cLLI")) {
+      if(seen_cLLI || seen_PLTE || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_cLLI = 1;
       state->error = readChunk_cLLI(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "eXIf")) {
+      if(seen_eXIf || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_eXIf = 1;
       state->error = readChunk_eXIf(&state->info_png, data, chunkLength);
       if(state->error) break;
     } else if(lodepng_chunk_type_equals(chunk, "sBIT")) {
+      if(seen_sBIT || seen_PLTE || seen_IDAT) CERROR_BREAK(state->error, 124); /*duplicate or misplaced chunk*/
+      seen_sBIT = 1;
       state->error = readChunk_sBIT(&state->info_png, data, chunkLength);
       if(state->error) break;
 #endif /*LODEPNG_COMPILE_ANCILLARY_CHUNKS*/
@@ -7076,7 +7117,7 @@ const char* lodepng_error_text(unsigned code) {
     case 121: return "invalid chunk type name: may only contain [a-zA-Z]";
     case 122: return "invalid chunk type name: third character must be uppercase";
     case 123: return "invalid ICC profile size";
-    case 124: return "duplicate or misplaced PLTE or tRNS chunk";
+    case 124: return "duplicate chunk or chunk in the wrong order";
   }
   return "unknown error code";
 }
