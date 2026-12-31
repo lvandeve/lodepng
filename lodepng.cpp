@@ -4816,6 +4816,7 @@ static unsigned postProcessScanlines(unsigned char* out, unsigned char* in,
 
 static unsigned readChunk_PLTE(LodePNGColorMode* color, const unsigned char* data, size_t chunkLength) {
   unsigned pos = 0, i;
+  if(chunkLength % 3u != 0) return 38; /*error: palette chunk size must be a multiple of 3*/
   color->palettesize = chunkLength / 3u;
   if(color->palettesize == 0 || color->palettesize > 256) return 38; /*error: palette too small or big*/
   lodepng_color_mode_alloc_palette(color);
@@ -5333,6 +5334,13 @@ static void decodeGeneric(unsigned char** out, unsigned* w, unsigned* h,
 
   /*for unknown chunk order*/
   unsigned unknown = 0;
+  /*the PNG specification allows at most one PLTE and one tRNS chunk, both
+  before the IDAT chunks. A second one would silently replace or merge the
+  palette/alpha values from the first one, and one after IDAT would apply
+  retroactively, so such files render differently in different decoders.*/
+  unsigned seen_plte = 0;
+  unsigned seen_trns = 0;
+  unsigned seen_idat = 0;
 #ifdef LODEPNG_COMPILE_ANCILLARY_CHUNKS
   unsigned critical_pos = 1; /*1 = after IHDR, 2 = after PLTE, 3 = after IDAT*/
 #endif /*LODEPNG_COMPILE_ANCILLARY_CHUNKS*/
@@ -5391,6 +5399,7 @@ static void decodeGeneric(unsigned char** out, unsigned* w, unsigned* h,
       if(newsize > insize) CERROR_BREAK(state->error, 95);
       lodepng_memcpy(idat + idatsize, data, chunkLength);
       idatsize += chunkLength;
+      seen_idat = 1;
 #ifdef LODEPNG_COMPILE_ANCILLARY_CHUNKS
       critical_pos = 3;
 #endif /*LODEPNG_COMPILE_ANCILLARY_CHUNKS*/
@@ -5399,6 +5408,8 @@ static void decodeGeneric(unsigned char** out, unsigned* w, unsigned* h,
       IEND = 1;
     } else if(lodepng_chunk_type_equals(chunk, "PLTE")) {
       /*palette chunk (PLTE)*/
+      if(seen_plte || seen_idat) CERROR_BREAK(state->error, 124); /*duplicate or misplaced PLTE chunk*/
+      seen_plte = 1;
       state->error = readChunk_PLTE(&state->info_png.color, data, chunkLength);
       if(state->error) break;
 #ifdef LODEPNG_COMPILE_ANCILLARY_CHUNKS
@@ -5408,6 +5419,8 @@ static void decodeGeneric(unsigned char** out, unsigned* w, unsigned* h,
       /*palette transparency chunk (tRNS). Even though this one is an ancillary chunk , it is still compiled
       in without 'LODEPNG_COMPILE_ANCILLARY_CHUNKS' because it contains essential color information that
       affects the alpha channel of pixels. */
+      if(seen_trns || seen_idat) CERROR_BREAK(state->error, 124); /*duplicate or misplaced tRNS chunk*/
+      seen_trns = 1;
       state->error = readChunk_tRNS(&state->info_png.color, data, chunkLength);
       if(state->error) break;
 #ifdef LODEPNG_COMPILE_ANCILLARY_CHUNKS
@@ -7063,6 +7076,7 @@ const char* lodepng_error_text(unsigned code) {
     case 121: return "invalid chunk type name: may only contain [a-zA-Z]";
     case 122: return "invalid chunk type name: third character must be uppercase";
     case 123: return "invalid ICC profile size";
+    case 124: return "duplicate or misplaced PLTE or tRNS chunk";
   }
   return "unknown error code";
 }
